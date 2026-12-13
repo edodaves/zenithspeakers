@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/ https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/ 'sha256-1LktIbrRjOb4ElUYlsIXeLaK7kMgGaYXnyTJnTAspHE=' 'sha256-YVPYNebsx8CwO7nPyBcKpRkwHhNYSfUJkFjFKw/g/NY='; style-src 'unsafe-inline'; font-src data:; img-src data: blob: 'self'; connect-src https://cdn.jsdelivr.net https://upsvbvwimjwnexzbswau.supabase.co; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/ https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/ 'sha256-LdbMYlG41knascdm0dczEOcmzaLzanZ2CeNHO5VLz5I=' 'sha256-YVPYNebsx8CwO7nPyBcKpRkwHhNYSfUJkFjFKw/g/NY='; style-src 'unsafe-inline'; font-src data:; img-src data: blob: 'self'; connect-src https://cdn.jsdelivr.net https://upsvbvwimjwnexzbswau.supabase.co; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -369,7 +369,12 @@ let open;const ready=new Promise(r=>open=r);
 window.claude={use:async n=>{await ready;return{db,user,assets:access==='viewer'?null:assets}[n]||null}};
 
 /* ---------- the door ---------- */
-const join=/^#join=([a-f0-9]{64})$/.exec(location.hash);if(location.hash.startsWith('#join='))history.replaceState(null,'',location.pathname);
+/* The invite token leaves the address bar at once, but stays in this tab until it is used, so a reload keeps the invite screen.
+   Pasting an invite link into a tab that already shows the page only changes the #hash and loads nothing: reload so it is read. */
+const JK='zenith-speakers-invite',forget=()=>{try{sessionStorage.removeItem(JK)}catch{}};
+let join=/^#join=([a-f0-9]{64})$/.exec(location.hash);if(location.hash.startsWith('#join='))history.replaceState(null,'',location.pathname);
+try{if(join)sessionStorage.setItem(JK,join[1]);else{const k=sessionStorage.getItem(JK);if(/^[a-f0-9]{64}$/.test(k||''))join=[null,k]}}catch{}
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#join='))location.reload()});
 const body=h=>{$('#gateBody').innerHTML=h;$('#gate').hidden=false;$('#app').inert=true;const i=$('#gate input');if(i&&matchMedia('(min-width:700px)').matches)i.focus()};
 const say=t=>{const e=$('#gate .say');if(e)e.textContent=t};
 const fields=(pw,min)=>`<div class="f"><label for="gMail">Email</label><input id="gMail" type="email" name="email" autocomplete="username" required></div><div class="f"><label for="gPass">${pw==='new-password'?'Choose a password (10 characters or more)':'Password'}</label><input id="gPass" type="password" name="password" autocomplete="${pw}" required${min?' minlength="10"':''}></div>`;
@@ -389,7 +394,7 @@ function doorJoin(token){body(`<h2>You're <em>invited</em></h2><p>Create the log
       try{s=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:c})}catch(x){if(x.why!=='invalid_credentials')throw x;say('This email already has a login. Use its password, or pick another email.');return}}
     if(!s||!s.access_token)throw Object.assign(err('failed'),{why:'email_not_confirmed'});
     keep(s);await accept(token);await enter()})}
-const accept=t=>rpc('accept_invite',{p_token:t});
+const accept=t=>rpc('accept_invite',{p_token:t}).then(r=>{forget();return r},e=>{if(e.why==='P0001')forget();throw e});
 async function out(){const t=S&&S.access_token;keep(null);if(t)await raw('/auth/v1/logout?scope=local',{method:'POST',token:t}).catch(()=>{});location.reload()}
 
 async function enter(){const p=await rpc('pulse');
